@@ -118,3 +118,11 @@ adminBlogRoutes.post('/:id/publish', async (c) => {
   const [final] = await db.select().from(blogPosts).where(eq(blogPosts.id, post.id)).limit(1);
   return c.json({ post: final, social: meta });
 });
+
+adminBlogRoutes.delete('/:id', async (c) => {
+  const db = createDb(c.env.DB);
+  const [existing] = await db.select({ id: blogPosts.id }).from(blogPosts).where(eq(blogPosts.id, c.req.param('id'))).limit(1);
+  if (!existing) return c.json({ error: 'NOT_FOUND' }, 404);
+  await db.delete(blogPosts).where(eq(blogPosts.id, existing.id));
+  return c.json({ ok: true });
+});

@@ -15,16 +15,14 @@ export function BlogListPage() {
       {posts.isLoading ? <Spinner label={t('common.loading')} /> : (posts.data?.posts.length ?? 0) === 0 ? <Card><Empty>{t('blog.empty')}</Empty></Card> : (
         <div className="grid gap-4 sm:grid-cols-2">
           {posts.data?.posts.map((post) => {
-            const title = locale === 'en' ? post.titleEn || post.titlePl : post.titlePl;
-            const body = locale === 'en' ? post.bodyEn || post.bodyPl : post.bodyPl;
-            const cover = fileUrl(post.coverKey);
+            const cover = fileUrl(post.coverImageKey);
             return (
               <Link key={post.id} to={`/blog/${post.slug}`} className="card block overflow-hidden p-0 hover:bg-surface-muted">
-                {cover ? <img src={cover} alt={title} className="h-44 w-full object-cover" loading="lazy" /> : null}
+                {cover ? <img src={cover} alt={post.title} className="h-44 w-full object-cover" loading="lazy" /> : null}
                 <div className="p-5">
                   <div className="text-xs text-muted">{post.publishedAt ? formatDate(post.publishedAt, locale) : ''}</div>
-                  <h2 className="mt-1 text-lg font-semibold">{title}</h2>
-                  <p className="mt-2 line-clamp-3 text-sm text-muted">{body}</p>
+                  <h2 className="mt-1 text-lg font-semibold">{post.title}</h2>
+                  <p className="mt-2 line-clamp-3 text-sm text-muted">{post.excerpt || post.content}</p>
                   <span className="mt-3 inline-block text-sm font-medium text-accent">{t('blog.readMore')}</span>
                 </div>
               </Link>

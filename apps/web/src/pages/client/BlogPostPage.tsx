@@ -14,18 +14,16 @@ export function BlogPostPage() {
   if (post.isLoading) return <Spinner label={t('common.loading')} />;
   if (post.isError || !post.data) return <ErrorText>{t('common.error')}</ErrorText>;
   const p = post.data.post;
-  const title = locale === 'en' ? p.titleEn || p.titlePl : p.titlePl;
-  const body = locale === 'en' ? p.bodyEn || p.bodyPl : p.bodyPl;
-  const cover = fileUrl(p.coverKey);
+  const cover = fileUrl(p.coverImageKey);
   return (
     <div className="space-y-4">
       <Link to="/blog" className="inline-flex items-center gap-2 text-sm text-muted hover:text-text"><ArrowLeft size={16} />{t('action.back')}</Link>
       <Card className="overflow-hidden p-0">
-        {cover ? <img src={cover} alt={title} className="max-h-96 w-full object-cover" /> : null}
+        {cover ? <img src={cover} alt={p.title} className="max-h-96 w-full object-cover" /> : null}
         <div className="p-5 sm:p-6">
           <div className="text-sm text-muted">{p.publishedAt ? formatDate(p.publishedAt, locale) : ''}</div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h1>
-          <div className="mt-5 whitespace-pre-wrap leading-7 text-text">{body}</div>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">{p.title}</h1>
+          <div className="mt-5 whitespace-pre-wrap leading-7 text-text">{p.content}</div>
         </div>
       </Card>
     </div>

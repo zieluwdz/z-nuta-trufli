@@ -86,15 +86,21 @@ export interface DogMedia {
   url: string;
 }
 
+export type BlogPostStatus = 'DRAFT' | 'PUBLISHED';
+
 export interface BlogPost {
   id: string;
+  authorId?: string;
+  title: string;
   slug: string;
-  titlePl: string;
-  titleEn: string | null;
-  bodyPl: string;
-  bodyEn: string | null;
-  coverKey: string | null;
+  excerpt: string | null;
+  content: string;
+  coverImageKey: string | null;
+  status: BlogPostStatus;
   publishedAt: string | null;
+  fbPostId?: string | null;
+  igPostId?: string | null;
+  socialError?: string | null;
   createdAt: string;
   updatedAt: string;
 }

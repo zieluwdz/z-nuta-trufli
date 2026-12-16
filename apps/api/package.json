@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply z-nuta-trufli-db --local",
-    "push:keys": "pushforge vapid"
+    "push:keys": "pushforge vapid",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@pushforge/builder": "^2.0.5",
@@ -24,6 +26,7 @@
     "drizzle-kit": "^0.31.8",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
+    "vitest": "^3.2.7",
     "wrangler": "^4.56.0"
   }
 }

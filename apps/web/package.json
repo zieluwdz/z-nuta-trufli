@@ -12,7 +12,9 @@
     "typecheck": "tsc -b",
     "db:migrate:local": "wrangler d1 migrations apply z-nuta-trufli-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply z-nuta-trufli-db --remote",
-    "cf:whoami": "wrangler whoami"
+    "cf:whoami": "wrangler whoami",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@tanstack/query-core": "^5.108.7",
@@ -38,6 +40,7 @@
     "typescript": "^5.9.3",
     "vite": "^6.4.1",
     "vite-plugin-pwa": "^1.0.3",
+    "vitest": "^3.2.7",
     "wrangler": "^4.56.0"
   }
 }
