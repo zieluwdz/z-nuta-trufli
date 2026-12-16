@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { and, count, eq, gte, lte, ne, type SQL } from 'drizzle-orm';
+import { and, count, eq, gte, lte, notInArray, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb } from '../db';
 import { appointments, availabilitySlots, users } from '../db/schema';
@@ -23,7 +23,7 @@ const adminCreateSchema = z
     type: z.enum(['INDIVIDUAL', 'GROUP', 'WALK']).default('INDIVIDUAL'),
     startAt: isoDate,
     endAt: isoDate,
-    status: z.enum(['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED']).default('CONFIRMED'),
+    status: z.enum(['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'WITHDRAWN']).default('CONFIRMED'),
     paymentStatus: z.enum(['PAID', 'UNPAID', 'CANCELLED']).default('UNPAID'),
   })
   .refine((value) => new Date(value.endAt) > new Date(value.startAt), {
@@ -34,7 +34,7 @@ const adminUpdateSchema = z
   .object({
     dogId: z.string().uuid().nullable().optional(),
     adminId: z.string().uuid().nullable().optional(),
-    status: z.enum(['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED']).optional(),
+    status: z.enum(['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'WITHDRAWN']).optional(),
     paymentStatus: z.enum(['PAID', 'UNPAID', 'CANCELLED']).optional(),
   })
   .strict();
@@ -83,14 +83,14 @@ appointmentRoutes.post('/', async (c) => {
     .from(availabilitySlots)
     .where(eq(availabilitySlots.id, parsed.data.slotId))
     .limit(1);
-  if (!slot || slot.status !== 'OPEN' || slot.startAt.getTime() <= Date.now()) {
+  if (!slot || slot.status !== 'OPEN') {
     return c.json({ error: 'SLOT_UNAVAILABLE' }, 409);
   }
 
   const [bookedResult] = await db
     .select({ value: count() })
     .from(appointments)
-    .where(and(eq(appointments.slotId, slot.id), ne(appointments.status, 'CANCELLED')));
+    .where(and(eq(appointments.slotId, slot.id), notInArray(appointments.status, ['CANCELLED', 'WITHDRAWN'])));
   if ((bookedResult?.value ?? 0) >= slot.capacity) return c.json({ error: 'SLOT_FULL' }, 409);
 
   const duplicate = await db
@@ -100,7 +100,7 @@ appointmentRoutes.post('/', async (c) => {
       and(
         eq(appointments.slotId, slot.id),
         eq(appointments.clientId, user.id),
-        ne(appointments.status, 'CANCELLED'),
+        notInArray(appointments.status, ['CANCELLED', 'WITHDRAWN']),
       ),
     )
     .limit(1);
@@ -123,7 +123,7 @@ appointmentRoutes.post('/', async (c) => {
     type: slot.type,
     startAt: slot.startAt,
     endAt: slot.endAt,
-    status: 'CONFIRMED',
+    status: 'REQUESTED',
     paymentStatus: 'UNPAID',
   });
 
@@ -139,10 +139,38 @@ appointmentRoutes.patch('/:id/cancel', async (c) => {
     .where(and(eq(appointments.id, c.req.param('id')), eq(appointments.clientId, c.get('user').id)))
     .limit(1);
   if (!appointment) return c.json({ error: 'NOT_FOUND' }, 404);
+  if (
+    appointment.status !== 'REQUESTED' &&
+    appointment.status !== 'CONFIRMED'
+  ) {
+    return c.json({ error: 'NOT_WITHDRAWABLE' }, 409);
+  }
 
   await db
     .update(appointments)
     .set({ status: 'CANCELLED', updatedAt: new Date() })
+    .where(eq(appointments.id, appointment.id));
+  return c.json({ ok: true });
+});
+
+appointmentRoutes.patch('/:id/withdraw', async (c) => {
+  const db = createDb(c.env.DB);
+  const [appointment] = await db
+    .select()
+    .from(appointments)
+    .where(and(eq(appointments.id, c.req.param('id')), eq(appointments.clientId, c.get('user').id)))
+    .limit(1);
+  if (!appointment) return c.json({ error: 'NOT_FOUND' }, 404);
+  if (
+    appointment.status !== 'REQUESTED' &&
+    appointment.status !== 'CONFIRMED'
+  ) {
+    return c.json({ error: 'NOT_WITHDRAWABLE' }, 409);
+  }
+
+  await db
+    .update(appointments)
+    .set({ status: 'WITHDRAWN', updatedAt: new Date() })
     .where(eq(appointments.id, appointment.id));
   return c.json({ ok: true });
 });

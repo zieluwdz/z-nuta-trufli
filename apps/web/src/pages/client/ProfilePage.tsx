@@ -5,7 +5,7 @@ import { apiGet, apiPost, apiRequest } from '../../lib/api';
 import type { AuthResponse, User } from '../../lib/types';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n-hook';
-import { Button, Card, Empty, Field, Input, PageHeader, Spinner } from '../../components/ui';
+import { Button, Card, ErrorText, Field, Input, PageHeader, Spinner } from '../../components/ui';
 import { fileUrl } from '../../lib/format';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
@@ -92,7 +92,7 @@ export function ProfilePage() {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
       if (sub) {
-        await apiRequest('/push/subscribe', 'DELETE', { endpoint: sub.endpoint });
+        await apiRequest('DELETE', '/push/subscribe', { endpoint: sub.endpoint });
         await sub.unsubscribe();
       }
       setMessage(t('profile.pushDisabled'));
@@ -104,7 +104,12 @@ export function ProfilePage() {
   }
 
   if (me.isLoading) return <Spinner label={t('common.loading')} />;
-  if (!user) return <Empty>{t('common.error')}</Empty>;
+  if (me.isError || !user) return (
+    <Card>
+      <ErrorText>{t('common.loadingError')}</ErrorText>
+      <Button type="button" variant="ghost" className="mt-3" onClick={() => void me.refetch()}>{t('action.refresh')}</Button>
+    </Card>
+  );
   const avatarUrl = fileUrl(avatarKey);
 
   return (

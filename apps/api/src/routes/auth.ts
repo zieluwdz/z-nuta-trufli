@@ -8,23 +8,24 @@ import type { AppEnv } from '../env';
 import { requireAuth } from '../middleware/auth';
 import { hashPassword, newId, verifyPassword } from '../utils/crypto';
 import { isLocalRequest, issueSessionToken, sessionCookieName, sessionMaxAge } from '../utils/jwt';
+import { passwordSchema } from '../utils/password';
 import { publicUser } from '../utils/user';
 
 const loginSchema = z.object({
-  login: z.string().min(1),
+  email: z.string().email().min(1),
   password: z.string().min(1),
 });
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8),
+  password: passwordSchema,
   name: z.string().min(1),
   phone: z.string().max(50).optional(),
 });
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
-  newPassword: z.string().min(8),
+  newPassword: passwordSchema,
 });
 
 export const authRoutes = new Hono<AppEnv>();
@@ -33,10 +34,10 @@ authRoutes.post('/login', async (c) => {
   const parsed = loginSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
 
-  const login = parsed.data.login.trim().toLowerCase();
+  const email = parsed.data.email.trim().toLowerCase();
   const db = createDb(c.env.DB);
-  const [user] = await db.select().from(users).where(eq(users.email, login)).limit(1);
-  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+  const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if (!user || !user.isActive || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
     return c.json({ error: 'INVALID_CREDENTIALS' }, 401);
   }
 
@@ -115,3 +116,4 @@ authRoutes.post('/change-password', requireAuth, async (c) => {
 
   return c.json({ ok: true });
 });
+

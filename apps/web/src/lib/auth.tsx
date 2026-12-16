@@ -6,7 +6,7 @@ import type { AuthResponse, OkResponse, User } from './types';
 interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
-  login: (input: { login: string; password: string }) => Promise<User>;
+  login: (input: { email: string; password: string }) => Promise<User>;
   register: (input: { email: string; password: string; name: string; phone?: string }) => Promise<User>;
   logout: () => Promise<void>;
   changePassword: (input: { currentPassword: string; newPassword: string }) => Promise<void>;
@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [qc]);
 
   const loginMutation = useMutation({
-    mutationFn: (input: { login: string; password: string }) => apiPost<AuthResponse>('/auth/login', input),
+    mutationFn: (input: { email: string; password: string }) => apiPost<AuthResponse>('/auth/login', input),
     onSuccess: (res) => setUser(res.user),
   });
   const registerMutation = useMutation({
@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await qc.invalidateQueries({ queryKey: ['me'] });
   }, [qc]);
 
-  const login = useCallback(async (input: { login: string; password: string }) => {
+  const login = useCallback(async (input: { email: string; password: string }) => {
     const res = await loginMutation.mutateAsync(input);
     return res.user;
   }, [loginMutation]);

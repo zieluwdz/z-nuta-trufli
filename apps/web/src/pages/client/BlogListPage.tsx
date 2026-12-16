@@ -1,18 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { LogIn } from 'lucide-react';
 import { apiGet } from '../../lib/api';
 import type { BlogPost } from '../../lib/types';
+import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n-hook';
-import { Card, Empty, PageHeader, Spinner } from '../../components/ui';
+import { Button, Card, Empty, ErrorText, PageHeader, Spinner } from '../../components/ui';
 import { fileUrl, formatDate } from '../../lib/format';
 
 export function BlogListPage() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
   const posts = useQuery({ queryKey: ['blog'], queryFn: () => apiGet<{ posts: BlogPost[] }>('/blog') });
   return (
     <div className="space-y-4">
-      <PageHeader title={t('blog.title')} />
-      {posts.isLoading ? <Spinner label={t('common.loading')} /> : (posts.data?.posts.length ?? 0) === 0 ? <Card><Empty>{t('blog.empty')}</Empty></Card> : (
+      <PageHeader
+        title={t('blog.title')}
+        action={!user ? (
+          <Link to="/login" className="btn-primary !min-h-10 !px-4">
+            <LogIn size={18} /> {t('action.login')}
+          </Link>
+        ) : undefined}
+      />
+      {posts.isLoading ? <Spinner label={t('common.loading')} /> : posts.isError ? (
+        <Card>
+          <ErrorText>{t('common.loadingError')}</ErrorText>
+          <Button type="button" variant="ghost" className="mt-3" onClick={() => void posts.refetch()}>{t('action.refresh')}</Button>
+        </Card>
+      ) : (posts.data?.posts.length ?? 0) === 0 ? <Card><Empty>{t('blog.empty')}</Empty></Card> : (
         <div className="grid gap-4 sm:grid-cols-2">
           {posts.data?.posts.map((post) => {
             const cover = fileUrl(post.coverImageKey);

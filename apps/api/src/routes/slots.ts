@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { eq, gte, lte, and, type SQL } from 'drizzle-orm';
+import { eq, gte, inArray, lte, and, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb } from '../db';
-import { availabilitySlots } from '../db/schema';
+import { appointments, availabilitySlots } from '../db/schema';
 import type { AppEnv } from '../env';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import { newId } from '../utils/crypto';
@@ -40,7 +40,41 @@ slotRoutes.get('/', requireAuth, async (c) => {
   const rows = conditions.length
     ? await db.select().from(availabilitySlots).where(and(...conditions)).all()
     : await db.select().from(availabilitySlots).all();
-  return c.json({ slots: rows });
+
+  const user = c.get('user');
+  const slotIds = rows.map((slot) => slot.id);
+  const related = slotIds.length
+    ? await db
+        .select({
+          id: appointments.id,
+          slotId: appointments.slotId,
+          clientId: appointments.clientId,
+          status: appointments.status,
+        })
+        .from(appointments)
+        .where(inArray(appointments.slotId, slotIds))
+        .all()
+    : [];
+
+  const slots = rows.map((slot) => {
+    const slotAppointments = related.filter((a) => a.slotId === slot.id);
+    const bookedCount = slotAppointments.filter((a) => a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').length;
+    return {
+      ...slot,
+      bookedCount,
+      available: Math.max(0, slot.capacity - bookedCount),
+      mineStatus: user.role === 'CLIENT'
+        ? (slotAppointments.find((a) => a.clientId === user.id && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN')?.status
+            ?? slotAppointments.find((a) => a.clientId === user.id)?.status
+            ?? null)
+        : null,
+      ...(user.role === 'ADMIN'
+        ? { participants: slotAppointments.map((a) => ({ clientId: a.clientId, status: a.status })) }
+        : {}),
+    };
+  });
+
+  return c.json({ slots });
 });
 
 slotRoutes.post('/', requireAuth, requireAdmin, async (c) => {

@@ -1,21 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import type { Env } from '../../env';
+import { hashPassword } from '../../utils/crypto';
 import { issueSessionToken, sessionCookieName } from '../../utils/jwt';
 
 type Role = 'ADMIN' | 'CLIENT';
 type SlotType = 'INDIVIDUAL' | 'GROUP' | 'WALK';
 type SlotStatus = 'OPEN' | 'CLOSED';
-type ApptStatus = 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+type ApptStatus = 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'WITHDRAWN';
 type PaymentStatus = 'PAID' | 'UNPAID' | 'CANCELLED';
 
-type UserRow = { id: string; email: string; password_hash: string; role: Role; name: string; phone: string | null; avatar_key: string | null; must_change_password: number; created_at: number; updated_at: number };
+type UserRow = { id: string; email: string; password_hash: string; role: Role; name: string; phone: string | null; avatar_key: string | null; must_change_password: number; is_active?: number; created_at: number; updated_at: number };
+type DogRow = { id: string; owner_id: string; name: string };
+type NoteRow = { id: string; appointment_id: string | null; dog_id: string | null };
 type SlotRow = { id: string; admin_id: string; type: SlotType; start_at: number; end_at: number; capacity: number; status: SlotStatus; created_at: number; updated_at: number };
 type ApptRow = { id: string; slot_id: string | null; client_id: string; dog_id: string | null; admin_id: string | null; type: SlotType; start_at: number; end_at: number; status: ApptStatus; payment_status: PaymentStatus; reminder_24h_sent_at: number | null; created_at: number; updated_at: number };
 type BlogRow = { id: string; author_id: string; title: string; slug: string; excerpt: string | null; content: string; cover_image_key: string | null; status: 'DRAFT' | 'PUBLISHED'; published_at: number | null; fb_post_id: string | null; ig_post_id: string | null; social_error: string | null; created_at: number; updated_at: number };
 type IntegrationRow = { id: string; provider: 'META'; enabled: number; page_id: string | null; instagram_user_id: string | null; access_token: string | null; updated_by_user_id: string | null; updated_at: number };
 
-type DbState = { users: UserRow[]; slots: SlotRow[]; appointments: ApptRow[]; blog: BlogRow[]; integrations: IntegrationRow[] };
+type DbState = { users: UserRow[]; dogs: DogRow[]; notes: NoteRow[]; slots: SlotRow[]; appointments: ApptRow[]; blog: BlogRow[]; integrations: IntegrationRow[] };
 
 function nowSec() { return Math.floor(Date.now() / 1000); }
 function norm(v: unknown) { return v instanceof Date ? Math.floor(v.getTime() / 1000) : v; }
@@ -50,11 +53,11 @@ function splitSelectColumns(selectPart: string): string[] {
 function extractSelectColumns(query: string): string[] | null {
   const m = query.replace(/\s+/g, ' ').match(/select\s+(.+?)\s+from\s/i);
   if (!m) return null;
-  return splitSelectColumns(m[1]).map((col) => {
+  return splitSelectColumns(m[1] ?? '').map((col) => {
     const alias = col.match(/\bas\s+"?([a-zA-Z0-9_]+)"?\s*$/i);
-    if (alias) return alias[1];
+    if (alias) return alias[1] ?? '';
     const parts = col.replace(/"/g, '').trim().split('.');
-    return parts[parts.length - 1].trim();
+    return (parts[parts.length - 1] ?? '').trim();
   });
 }
 
@@ -92,7 +95,7 @@ function runSelect(query: string, args: unknown[], state: DbState): Record<strin
 
   if (q.includes('from "users"') && q.includes('where "users"."id" = ?')) return state.users.filter((u) => u.id === String(args[0])).map(asRow);
   if (q.includes('from "users"') && q.includes('"email" = ?')) return state.users.filter((u) => u.email === String(args[0])).map(asRow);
-  if (q.includes('from "users"') && q.includes('"role" = ?')) return state.users.filter((u) => u.role === String(args[0])).map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone }));
+  if (q.includes('from "users"') && q.includes('"role" = ?')) return state.users.filter((u) => u.role === String(args[0])).map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, is_active: u.is_active ?? 1 }));
   if (q.includes('from "users"') && q.includes('limit ?')) {
     if (q.includes('"role" = ?')) return state.users.filter((u) => u.role === String(args[0])).slice(0, Number(args[1] ?? 1)).map((u) => ({ id: u.id }));
     return state.users.slice(0, Number(args[args.length - 1] ?? 1)).map(asRow);
@@ -104,19 +107,29 @@ function runSelect(query: string, args: unknown[], state: DbState): Record<strin
   }
   if (q.includes('from "availability_slots"')) return state.slots.map(asRow);
 
+  if (q.includes('from "dogs"') && q.includes('"owner_id" = ?')) return state.dogs.filter((d) => d.owner_id === String(args[0])).map(asRow);
+  if (q.includes('from "consultation_notes"') && q.includes('"appointment_id" = ?')) return state.notes.filter((n) => n.appointment_id === String(args[0])).map(asRow);
+  if (q.includes('from "consultation_notes"') && q.includes('"dog_id" = ?')) return state.notes.filter((n) => n.dog_id === String(args[0])).map(asRow);
+
   if (q.includes('count(') && q.includes('from "appointments"') && q.includes('"slot_id" = ?') && q.includes('"client_id" = ?')) {
     const slotId = String(args[0]); const clientId = String(args[1]);
-    return [{ value: state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED').length }];
+    const value = state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').length;
+    return [{ value, 'count(*)': value }];
   }
   if (q.includes('count(') && q.includes('from "appointments"') && q.includes('"slot_id" = ?')) {
     const slotId = String(args[0]);
-    return [{ value: state.appointments.filter((a) => a.slot_id === slotId && a.status !== 'CANCELLED').length }];
+    const value = state.appointments.filter((a) => a.slot_id === slotId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').length;
+    return [{ value, 'count(*)': value }];
   }
   if (q.includes('from "appointments"') && q.includes('"slot_id" = ?') && q.includes('"client_id" = ?') && !q.includes('count(')) {
     const slotId = String(args[0]); const clientId = String(args[1]);
-    return state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED').map(asRow);
+    return state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').map(asRow);
   }
-  if (q.includes('from "appointments"') && q.includes('where "appointments"."id" = ?')) return state.appointments.filter((a) => a.id === String(args[0])).map(asRow);
+  if (q.includes('from "appointments"') && q.includes('"slot_id" in (')) {
+    const ids = args.map(String);
+    return state.appointments.filter((a) => a.slot_id && ids.includes(a.slot_id)).map(asRow);
+  }
+  if (q.includes('from "appointments"') && q.includes('"appointments"."id" = ?')) return state.appointments.filter((a) => a.id === String(args[0])).map(asRow);
   if (q.includes('from "appointments"') && q.includes('"appointments"."client_id" = ?')) {
     const clientId = String(args[0]);
     const from = args.find((a) => typeof a === 'number') as number | undefined;
@@ -141,7 +154,7 @@ function runSelect(query: string, args: unknown[], state: DbState): Record<strin
 function parseSetCols(q: string): string[] {
   const m = q.match(/set (.+?) where/);
   if (!m) return [];
-  return [...m[1].matchAll(/"([a-z_]+)"\s*=\s*\?/g)].map((x) => x[1]);
+  return [...(m[1] ?? '').matchAll(/"([a-z_]+)"\s*=\s*\?/g)].map((x) => x[1] ?? '');
 }
 
 function runMutation(query: string, args: unknown[], state: DbState) {
@@ -196,9 +209,41 @@ function runMutation(query: string, args: unknown[], state: DbState) {
     return;
   }
 
+  if (q.startsWith('update "users" set')) {
+    const id = String(args[args.length - 1]);
+    const row = state.users.find((u) => u.id === id);
+    if (row) {
+      const cols = parseSetCols(q);
+      cols.forEach((col, i) => {
+        const v = args[i];
+        if (col === 'email' || col === 'password_hash') (row as any)[col] = String(v);
+        else if (col === 'must_change_password' || col === 'is_active') (row as any)[col] = Number(v);
+        else if (col === 'updated_at') row.updated_at = Number(norm(v));
+      });
+    }
+    return;
+  }
+  if (q.startsWith('delete from "consultation_notes"')) {
+    state.notes = state.notes.filter((n) => n.id !== String(args[0]));
+    return;
+  }
+  if (q.startsWith('delete from "appointments"')) {
+    state.appointments = state.appointments.filter((a) => a.id !== String(args[0]));
+    return;
+  }
+  if (q.startsWith('delete from "dogs"')) {
+    state.dogs = state.dogs.filter((d) => d.id !== String(args[0]));
+    return;
+  }
+  if (q.startsWith('delete from "users"')) {
+    state.users = state.users.filter((u) => u.id !== String(args[0]));
+    return;
+  }
+  if (q.startsWith('delete from "note_tasks"') || q.startsWith('delete from "push_subscriptions"')) return;
+
   if (q.startsWith('insert into "blog_posts"')) {
     const colsMatch = query.match(/\(([^)]+)\)\s*values/i);
-    const cols = colsMatch ? colsMatch[1].split(',').map((c) => c.trim().replace(/"/g, '').toLowerCase()) : [];
+    const cols = (colsMatch?.[1] ?? '').split(',').map((c) => c.trim().replace(/"/g, '').toLowerCase());
     const row: any = { id: '', author_id: '', title: '', slug: '', excerpt: null, content: '', cover_image_key: null, status: 'DRAFT', published_at: null, fb_post_id: null, ig_post_id: null, social_error: null, created_at: nowSec(), updated_at: nowSec() };
     cols.forEach((c, i) => { row[c] = norm(args[i]); });
     state.blog.push(row as BlogRow);
@@ -253,6 +298,8 @@ function createFakeD1(state: DbState): D1Database {
   const prepare = (query: string) => {
     let args: unknown[] = [];
     const stmt = {
+      sql: query,
+      get args() { return args; },
       bind(...values: unknown[]) { args = values; return stmt; },
       async all() { return { results: rowsToObjects(query, runSelect(query, args, state)) }; },
       async first() { const rows = rowsToObjects(query, runSelect(query, args, state)); return rows[0] ?? null; },
@@ -266,7 +313,16 @@ function createFakeD1(state: DbState): D1Database {
     };
     return stmt as unknown as D1PreparedStatement;
   };
-  return { prepare, dump: async () => new ArrayBuffer(0), batch: async () => [], exec: async () => ({ count: 0, duration: 0 }) } as unknown as D1Database;
+  return {
+    prepare,
+    dump: async () => new ArrayBuffer(0),
+    batch: async (statements: unknown[]) => statements.map((statement) => {
+      const bound = statement as { sql?: string; args?: unknown[] };
+      if (bound.sql && bound.args) runMutation(bound.sql, bound.args, state);
+      return { success: true, results: [] };
+    }),
+    exec: async () => ({ count: 0, duration: 0 }),
+  } as unknown as D1Database;
 }
 
 function makeEnv(state: DbState): Env {
@@ -284,9 +340,11 @@ function seedState(): DbState {
   const t = nowSec();
   return {
     users: [
-      { id: 'admin-1', email: 'admin', password_hash: 'x', role: 'ADMIN', name: 'Admin', phone: null, avatar_key: null, must_change_password: 0, created_at: t, updated_at: t },
-      { id: 'client-1', email: 'client@example.com', password_hash: 'x', role: 'CLIENT', name: 'Kasia', phone: '500000000', avatar_key: null, must_change_password: 0, created_at: t, updated_at: t },
+      { id: 'admin-1', email: 'admin', password_hash: 'x', role: 'ADMIN', name: 'Admin', phone: null, avatar_key: null, must_change_password: 0, is_active: 1, created_at: t, updated_at: t },
+      { id: 'client-1', email: 'client@example.com', password_hash: 'x', role: 'CLIENT', name: 'Kasia', phone: '500000000', avatar_key: null, must_change_password: 0, is_active: 1, created_at: t, updated_at: t },
     ],
+    dogs: [],
+    notes: [],
     slots: [],
     appointments: [],
     blog: [],
@@ -362,7 +420,7 @@ describe('Admin pages API (slots/appointments/clients/blog/integrations)', () =>
     const bookRes = await app.fetch(new Request('http://localhost/api/appointments', { method: 'POST', headers: clientHeaders, body: JSON.stringify({ slotId: slot.id }) }), env);
     expect(bookRes.status).toBe(201);
     const booked = await bookRes.json<any>();
-    expect(booked.appointment.status).toBe('CONFIRMED');
+    expect(booked.appointment.status).toBe('REQUESTED');
     expect(booked.appointment.paymentStatus).toBe('UNPAID');
 
     const patchRes = await app.fetch(new Request(`http://localhost/api/admin/appointments/${booked.appointment.id}`, {
@@ -419,8 +477,8 @@ describe('Admin pages API (slots/appointments/clients/blog/integrations)', () =>
     expect(publishRes.status).toBe(200);
     const published = await publishRes.json<any>();
     expect(published.post.status).toBe('PUBLISHED');
-    expect(state.blog[0].status).toBe('PUBLISHED');
-    expect(state.blog[0].published_at == null).toBe(false);
+    expect(state.blog[0]!.status).toBe('PUBLISHED');
+    expect(state.blog[0]!.published_at == null).toBe(false);
 
     const listRes = await app.fetch(new Request('http://localhost/api/admin/blog', { headers }), env);
     const list = await listRes.json<any>();
@@ -479,5 +537,130 @@ describe('Admin pages API (slots/appointments/clients/blog/integrations)', () =>
     expect(res2.status).toBe(403);
     const res3 = await app.fetch(new Request('http://localhost/api/admin/integrations', { headers }), env);
     expect(res3.status).toBe(403);
+  });
+
+  it('allows booking a slot that has already started', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const adminHeaders = await authHeaders(env, state, 'ADMIN');
+    const clientHeaders = await authHeaders(env, state, 'CLIENT');
+    const start = new Date(Date.now() - 30 * 60_000).toISOString();
+    const end = new Date(Date.now() + 30 * 60_000).toISOString();
+
+    const slotRes = await app.fetch(new Request('http://localhost/api/slots', {
+      method: 'POST', headers: adminHeaders, body: JSON.stringify({ startAt: start, endAt: end, capacity: 1 }),
+    }), env);
+    expect(slotRes.status).toBe(201);
+    const slot = (await slotRes.json<any>()).slot;
+    const bookRes = await app.fetch(new Request('http://localhost/api/appointments', {
+      method: 'POST', headers: clientHeaders, body: JSON.stringify({ slotId: slot.id }),
+    }), env);
+    expect(bookRes.status).toBe(201);
+    expect((await bookRes.json<any>()).appointment.status).toBe('REQUESTED');
+  });
+
+  it('withdrawal frees a place and is reflected in slot occupancy', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const adminHeaders = await authHeaders(env, state, 'ADMIN');
+    const clientHeaders = await authHeaders(env, state, 'CLIENT');
+    const second = { ...state.users[1]!, id: 'client-2', email: 'second@example.com', name: 'Druga' };
+    state.users.push(second);
+    const secondToken = await issueSessionToken(env, second.id, true);
+    const secondHeaders = { Cookie: `${sessionCookieName}=${secondToken}`, 'Content-Type': 'application/json' };
+
+    const start = new Date(Date.now() + 3600_000).toISOString();
+    const end = new Date(Date.now() + 7200_000).toISOString();
+    const slotRes = await app.fetch(new Request('http://localhost/api/slots', {
+      method: 'POST', headers: adminHeaders, body: JSON.stringify({ startAt: start, endAt: end, capacity: 1 }),
+    }), env);
+    const slot = (await slotRes.json<any>()).slot;
+    const book = (headers: Record<string, string>) => app.fetch(new Request('http://localhost/api/appointments', {
+      method: 'POST', headers, body: JSON.stringify({ slotId: slot.id }),
+    }), env);
+
+    const first = await book(clientHeaders);
+    expect(first.status).toBe(201);
+    const appointmentId = (await first.json<any>()).appointment.id as string;
+    expect((await book(secondHeaders)).status).toBe(409);
+
+    const withdrawRes = await app.fetch(new Request(`http://localhost/api/appointments/${appointmentId}/withdraw`, {
+      method: 'PATCH', headers: clientHeaders,
+    }), env);
+    expect(withdrawRes.status).toBe(200);
+    expect((await book(secondHeaders)).status).toBe(201);
+    expect((await app.fetch(new Request(`http://localhost/api/appointments/${appointmentId}/withdraw`, {
+      method: 'PATCH', headers: clientHeaders,
+    }), env)).status).toBe(409);
+
+    const adminSlots = await app.fetch(new Request('http://localhost/api/slots', { headers: adminHeaders }), env);
+    const adminSlot = (await adminSlots.json<any>()).slots[0];
+    expect(adminSlot.bookedCount).toBe(1);
+    expect(adminSlot.available).toBe(0);
+    expect(adminSlot.participants).toEqual([
+      { clientId: 'client-1', status: 'WITHDRAWN' },
+      { clientId: second.id, status: 'REQUESTED' },
+    ]);
+
+    const clientSlots = await app.fetch(new Request('http://localhost/api/slots', { headers: clientHeaders }), env);
+    const clientSlot = (await clientSlots.json<any>()).slots[0];
+    expect(clientSlot.mineStatus).toBe('WITHDRAWN');
+    expect(clientSlot.participants).toBeUndefined();
+  });
+
+  it('rejects inactive users on login and enforces the password policy', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const password = 'OldPass1';
+    state.users[1]!.password_hash = await hashPassword(password);
+    const login = () => app.fetch(new Request('http://localhost/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'client@example.com', password }),
+    }), env);
+
+    expect((await login()).status).toBe(200);
+    const clientHeaders = await authHeaders(env, state, 'CLIENT');
+    state.users[1]!.is_active = 0;
+    expect((await login()).status).toBe(401);
+    expect((await app.fetch(new Request('http://localhost/api/auth/me', { headers: clientHeaders }), env)).status).toBe(401);
+    state.users[1]!.is_active = 1;
+
+    const change = (newPassword: string) => app.fetch(new Request('http://localhost/api/auth/change-password', {
+      method: 'POST', headers: clientHeaders,
+      body: JSON.stringify({ currentPassword: password, newPassword }),
+    }), env);
+    expect((await change('weakpassword')).status).toBe(400);
+    expect((await change('nouppercase1')).status).toBe(400);
+    expect((await change('NOLOWERCASE')).status).toBe(400);
+    expect((await change('StrongPass2')).status).toBe(200);
+  });
+
+  it('admin can deactivate, activate and delete a client together with related data', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const adminHeaders = await authHeaders(env, state, 'ADMIN');
+    const t = nowSec();
+    state.appointments.push({ id: 'appt-1', slot_id: null, client_id: 'client-1', dog_id: null, admin_id: 'admin-1', type: 'INDIVIDUAL', start_at: t, end_at: t + 60, status: 'REQUESTED', payment_status: 'UNPAID', reminder_24h_sent_at: null, created_at: t, updated_at: t });
+    state.dogs.push({ id: 'dog-1', owner_id: 'client-1', name: 'Rex' });
+    state.notes.push({ id: 'note-1', appointment_id: 'appt-1', dog_id: 'dog-1' });
+
+    const action = (userAction: string) => app.fetch(new Request('http://localhost/api/admin/users/client-1', {
+      method: 'PUT', headers: adminHeaders, body: JSON.stringify({ action: userAction }),
+    }), env);
+    const clients = async () => (await (await app.fetch(new Request('http://localhost/api/admin/clients', { headers: adminHeaders }), env)).json<any>()).users[0];
+
+    expect((await action('deactivate')).status).toBe(200);
+    expect((await clients()).isActive).toBe(false);
+    expect((await action('activate')).status).toBe(200);
+    expect((await clients()).isActive).toBe(true);
+    expect((await action('delete')).status).toBe(200);
+    expect(state.users.some((u) => u.id === 'client-1')).toBe(false);
+    expect(state.appointments).toHaveLength(0);
+    expect(state.dogs).toHaveLength(0);
+    expect(state.notes).toHaveLength(0);
   });
 });

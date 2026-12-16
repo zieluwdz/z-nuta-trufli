@@ -38,6 +38,12 @@ function paymentTone(status: Appointment['paymentStatus']) {
   return 'danger';
 }
 
+function appointmentTone(status: Appointment['status']) {
+  if (status === 'WITHDRAWN' || status === 'CANCELLED') return 'muted' as const;
+  if (status === 'REQUESTED' || status === 'COMPLETED') return 'accent' as const;
+  return 'success' as const;
+}
+
 export function AdminSchedulePage() {
   const { t, locale } = useI18n();
   const qc = useQueryClient();
@@ -178,7 +184,7 @@ export function AdminSchedulePage() {
       <Card>
         <h2 className="mb-3 text-lg font-semibold">{t('admin.slots')}</h2>
         {slots.isLoading ? <Spinner label={t('common.loading')} /> : slots.isError ? <ErrorText>{t('common.loadingError')}</ErrorText> : sortedSlots.length === 0 ? <Empty>{t('admin.noSlots')}</Empty> : (
-          <div className="space-y-3">
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
             {sortedSlots.map((slot) => {
               const isEditing = editingId === slot.id && editForm;
               return (
@@ -190,7 +196,25 @@ export function AdminSchedulePage() {
                         <div className="text-sm text-muted">
                           {t(`slot.${slot.type}`)} · {formatDateTime(slot.endAt, locale)} · {t('admin.capacity')}: {slot.capacity}
                         </div>
-                        <div className="mt-2"><Badge tone={slotTone(slot.status)}>{t(`slot.${slot.status}`)}</Badge></div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Badge tone={slotTone(slot.status)}>{t(`slot.${slot.status}`)}</Badge>
+                          <span className="text-xs text-muted">
+                            {t('label.capacity')}: {slot.capacity} · {t('label.booked')}: {slot.bookedCount ?? 0} · {t('label.available')}: {slot.available ?? 0}
+                          </span>
+                        </div>
+                        {slot.capacity > 1 && (slot.participants?.length ?? 0) > 0 ? (
+                          <div className="mt-2">
+                            <div className="text-xs font-medium text-muted">{t('label.participants')}</div>
+                            <ul className="mt-1 flex flex-wrap gap-2">
+                              {slot.participants?.map((p, index) => (
+                                <li key={`${p.clientId}-${index}`} className="flex items-center gap-1 text-xs">
+                                  <span>{clientName(p.clientId)}</span>
+                                  <Badge tone={appointmentTone(p.status)}>{t(`appt.${p.status}`)}</Badge>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
                       </div>
                       <div className="flex gap-2">
                         <Button variant="ghost" onClick={() => startEdit(slot)}>{t('action.edit')}</Button>
@@ -242,7 +266,7 @@ export function AdminSchedulePage() {
       <Card>
         <h2 className="mb-3 text-lg font-semibold">{t('admin.appointments')}</h2>
         {appointments.isLoading ? <Spinner label={t('common.loading')} /> : appointments.isError ? <ErrorText>{t('common.loadingError')}</ErrorText> : sortedAppointments.length === 0 ? <Empty>{t('admin.noAppointments')}</Empty> : (
-          <div className="space-y-3">
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
             {sortedAppointments.map((a) => (
               <div key={a.id} className="rounded-2xl border border-border p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -252,7 +276,7 @@ export function AdminSchedulePage() {
                       {t(`slot.${a.type}`)} · {t('admin.client')}: {clientName(a.clientId)}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Badge tone={a.status === 'CANCELLED' ? 'muted' : a.status === 'COMPLETED' ? 'accent' : 'success'}>{t(`appt.${a.status}`)}</Badge>
+                      <Badge tone={appointmentTone(a.status)}>{t(`appt.${a.status}`)}</Badge>
                       <Badge tone={paymentTone(a.paymentStatus)}>{t(`payment.${a.paymentStatus}`)}</Badge>
                     </div>
                   </div>
@@ -264,6 +288,7 @@ export function AdminSchedulePage() {
                         <option value="CONFIRMED">{t('appt.CONFIRMED')}</option>
                         <option value="COMPLETED">{t('appt.COMPLETED')}</option>
                         <option value="CANCELLED">{t('appt.CANCELLED')}</option>
+                        <option value="WITHDRAWN">{t('appt.WITHDRAWN')}</option>
                       </Select>
                     </label>
                     <label className="block">

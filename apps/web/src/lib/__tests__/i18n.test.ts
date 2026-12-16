@@ -26,6 +26,7 @@ describe('i18n', () => {
       'admin.blogEmpty', 'admin.excerpt', 'admin.content', 'admin.publish',
       'admin.metaHint', 'common.loadingError', 'common.saved',
       'appt.REQUESTED', 'appt.CONFIRMED',
+      'dogs.weightHint', 'dogs.weightInvalid', 'common.loadingError', 'action.refresh',
     ];
     for (const key of keys) {
       expect(translate('pl', key), `pl:${key}`).not.toBe(key);

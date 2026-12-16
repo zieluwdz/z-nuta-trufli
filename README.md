@@ -16,10 +16,10 @@ Aplikacja działa pod `http://localhost:5173`, a API health check pod `http://lo
 
 Po zastosowaniu migracji pierwsze żądanie do API automatycznie tworzy konto administratora:
 
-- login: `admin`
+- e-mail: `admin@z-nuta-trufli.pl`
 - hasło testowe: `example`
 
-Zmiana hasła nie jest wymagana przy pierwszym logowaniu. Jest to testowe konto z publicznie znanym hasłem — używaj go wyłącznie w środowisku testowym. Rejestracja klienta jest dostępna na ekranie logowania; nie tworzę kont klientów, możesz przetestować ją samodzielnie.
+Logowanie odbywa się wyłącznie po adresie e-mail. Przy pierwszym logowaniu aplikacja wymusza zmianę hasła (min. 8 znaków, wielka litera i cyfra). Jest to testowe konto z publicznie znanym hasłem — używaj go wyłącznie w środowisku testowym. Istniejące konto `admin` jest przy pierwszym żądaniu API migrowane do powyższego adresu e-mail. Rejestracja klienta jest dostępna na ekranie logowania.
 
 ## Komendy
 

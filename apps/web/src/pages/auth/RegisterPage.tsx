@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n-hook';
+import { apiErrorMessage } from '../../lib/api-error';
 import { Button, Card, ErrorText, Field, Input, PageHeader } from '../../components/ui';
 
 export function RegisterPage() {
@@ -21,9 +22,9 @@ export function RegisterPage() {
     setPending(true);
     try {
       await register({ name, email, ...(phone ? { phone } : {}), password });
-      nav('/', { replace: true });
-    } catch {
-      setError(t('error.generic'));
+      nav('/dashboard', { replace: true });
+    } catch (err) {
+      setError(apiErrorMessage(t, err));
     } finally {
       setPending(false);
     }
@@ -37,7 +38,17 @@ export function RegisterPage() {
           <Field label={t('auth.name')}><Input value={name} onChange={(e) => setName(e.target.value)} required /></Field>
           <Field label={t('auth.email')}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></Field>
           <Field label={t('auth.phone')}><Input value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" /></Field>
-          <Field label={t('auth.password')}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required /></Field>
+          <Field label={t('auth.password')} hint={t('text.passwordRequirements')}>
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              pattern="(?=.*[A-Z])(?=.*[0-9]).{8,}"
+              required
+            />
+          </Field>
           {error ? <ErrorText>{error}</ErrorText> : null}
           <Button type="submit" className="w-full" disabled={pending}>{pending ? t('common.loading') : t('action.register')}</Button>
         </form>

@@ -27,10 +27,19 @@ import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
 function RequireChangePassword() {
   const { user } = useAuth();
   if (user?.mustChangePassword) return <Outlet />;
-  return <Navigate to={user?.role === 'ADMIN' ? '/admin' : '/'} replace />;
+  return <Navigate to={user?.role === 'ADMIN' ? '/admin' : '/dashboard'} replace />;
 }
 
 const router = createBrowserRouter([
+  // Public blog (landing)
+  {
+    element: <AppLayout />,
+    children: [
+      { path: '/', element: <BlogListPage /> },
+      { path: '/blog', element: <Navigate to="/" replace /> },
+      { path: '/blog/:slug', element: <BlogPostPage /> },
+    ],
+  },
   // Auth routes (public only)
   {
     element: <PublicOnlyRoute />,
@@ -51,19 +60,17 @@ const router = createBrowserRouter([
       },
     ],
   },
-  // Client routes (authenticated, CLIENT or ADMIN)
+  // Client routes (authenticated users)
   {
-    element: <ProtectedRoute role="CLIENT" />,
+    element: <ProtectedRoute />,
     children: [
       {
         element: <AppLayout />,
         children: [
-          { path: '/', element: <DashboardPage /> },
+          { path: '/dashboard', element: <DashboardPage /> },
           { path: '/dogs', element: <DogsPage /> },
           { path: '/dogs/:id', element: <DogDetailPage /> },
           { path: '/calendar', element: <CalendarPage /> },
-          { path: '/blog', element: <BlogListPage /> },
-          { path: '/blog/:slug', element: <BlogPostPage /> },
           { path: '/profile', element: <ProfilePage /> },
         ],
       },
@@ -71,7 +78,7 @@ const router = createBrowserRouter([
   },
   // Admin routes (authenticated, ADMIN only)
   {
-    element: <ProtectedRoute role="ADMIN" />,
+    element: <ProtectedRoute area="admin" />,
     children: [
       {
         element: <AppLayout />,

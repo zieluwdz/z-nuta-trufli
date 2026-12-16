@@ -9,5 +9,6 @@ export function publicUser(user: User) {
     phone: user.phone,
     avatarKey: user.avatarKey,
     mustChangePassword: user.mustChangePassword,
+    isActive: user.isActive,
   };
 }

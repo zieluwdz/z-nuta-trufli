@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { CalendarDays, Dog, Home, Languages, LogOut, Moon, NotebookPen, Settings, Sun, Users, Newspaper, Shield } from 'lucide-react';
 import { useEffect } from 'react';
 import { useUiStore, applyTheme } from '../store/ui';
@@ -17,7 +17,11 @@ function TopBar() {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <div className="truncate text-lg font-semibold tracking-tight">{productName}</div>
-          {user ? <div className="truncate text-xs text-muted">{user.name} · {user.role === 'ADMIN' ? t('common.roleAdmin') : t('common.roleClient')}</div> : null}
+          {user ? (
+            <Link to="/profile" className="block truncate text-xs text-muted hover:text-accent hover:underline" title={t('profile.title')}>
+              {user.name} · {user.role === 'ADMIN' ? t('common.roleAdmin') : t('common.roleClient')}
+            </Link>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" className="btn-ghost !min-h-10 !px-3" onClick={() => setLocale(locale === 'pl' ? 'en' : 'pl')} aria-label={t('action.language')}>
@@ -46,7 +50,7 @@ function SideNav({ items }: { items: NavItem[] }) {
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors', isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-muted hover:text-text')}>
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors', isActive ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface-muted hover:text-text')}>
               <Icon size={18} /> {item.label}
             </NavLink>
           );
@@ -57,13 +61,14 @@ function SideNav({ items }: { items: NavItem[] }) {
 }
 
 function BottomNav({ items }: { items: NavItem[] }) {
+  const cols = Math.min(Math.max(items.length, 2), 5);
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t bg-bg/95 backdrop-blur md:hidden">
-      <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1 px-2 py-2">
+      <div className="mx-auto grid max-w-3xl gap-1 px-2 py-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {items.slice(0, 5).map((item) => {
           const Icon = item.icon;
           return (
-            <NavLink key={item.to} to={item.to} className={({ isActive }) => cn('flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px]', isActive ? 'bg-accent-soft text-accent' : 'text-muted')}>
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn('flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px]', isActive ? 'bg-accent-soft text-accent' : 'text-muted')}>
               <Icon size={20} />
               <span className="truncate">{item.label}</span>
             </NavLink>
@@ -91,13 +96,17 @@ export function AppLayout() {
         { to: '/admin/blog', label: t('nav.adminBlog'), icon: Newspaper },
         { to: '/admin/settings', label: t('nav.adminSettings'), icon: Settings },
       ]
-    : [
-        { to: '/', label: t('nav.start'), icon: Home },
-        { to: '/dogs', label: t('nav.dogs'), icon: Dog },
-        { to: '/calendar', label: t('nav.calendar'), icon: CalendarDays },
-        { to: '/blog', label: t('nav.blog'), icon: Newspaper },
-        { to: '/profile', label: t('nav.settings'), icon: Settings },
-      ];
+    : user
+      ? [
+          { to: '/dashboard', label: t('nav.start'), icon: Home },
+          { to: '/dogs', label: t('nav.dogs'), icon: Dog },
+          { to: '/calendar', label: t('nav.calendar'), icon: CalendarDays },
+          { to: '/', label: t('nav.blog'), icon: Newspaper },
+          { to: '/profile', label: t('nav.settings'), icon: Settings },
+        ]
+      : [
+          { to: '/', label: t('nav.blog'), icon: Newspaper },
+        ];
 
   return (
     <div className="min-h-dvh bg-bg text-text">

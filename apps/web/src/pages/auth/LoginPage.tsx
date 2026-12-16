@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n-hook';
-import { ApiError } from '../../lib/api';
+import { apiErrorMessage } from '../../lib/api-error';
 import { Button, Card, ErrorText, Field, Input, PageHeader } from '../../components/ui';
 
 export function LoginPage() {
@@ -10,7 +10,7 @@ export function LoginPage() {
   const { t, productName } = useI18n();
   const nav = useNavigate();
   const location = useLocation();
-  const [loginValue, setLoginValue] = useState('');
+  const [emailValue, setEmailValue] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -20,33 +20,54 @@ export function LoginPage() {
     setError(null);
     setPending(true);
     try {
-      const user = await login({ login: loginValue, password });
+      const user = await login({ email: emailValue.trim().toLowerCase(), password });
       const from = (location.state as { from?: string } | null)?.from;
-      nav(user.role === 'ADMIN' ? '/admin' : from || '/', { replace: true });
+      const fallback = user.role === 'ADMIN' ? '/admin' : '/dashboard';
+      nav(from && from !== '/login' ? from : fallback, { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? t('auth.invalidCredentials') : t('error.generic'));
+      setError(apiErrorMessage(t, err));
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md items-center px-4 py-8">
-      <Card className="w-full">
-        <PageHeader title={productName} subtitle={t('action.login')} />
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <Field label={t('auth.login')}>
-            <Input value={loginValue} onChange={(e) => setLoginValue(e.target.value)} autoComplete="username" required />
+    <div className="min-h-screen flex flex-col items-center justify-center bg-noir-50 px-4">
+      <PageHeader title={productName} subtitle={t('action.login')} />
+      <Card className="w-full max-w-sm">
+        <form onSubmit={onSubmit} className="space-y-4">
+          <Field label={t('auth.email')}>
+            <Input
+              type="email"
+              autoComplete="email"
+              value={emailValue}
+              onChange={(e) => setEmailValue(e.target.value)}
+              placeholder="jan@example.com"
+              disabled={pending}
+              required
+            />
           </Field>
           <Field label={t('auth.password')}>
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <Input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={pending}
+              required
+            />
           </Field>
-          {error ? <ErrorText>{error}</ErrorText> : null}
-          <Button type="submit" className="w-full" disabled={pending}>{pending ? t('common.loading') : t('action.login')}</Button>
+          {error && <ErrorText>{error}</ErrorText>}
+          <Button type="submit" className="w-full" disabled={pending}>
+            {t('action.login')}
+          </Button>
         </form>
-        <p className="mt-4 text-sm text-muted">
-          {t('auth.noAccount')} <Link className="text-accent underline" to="/register">{t('action.register')}</Link>
-        </p>
+        <div className="mt-4 text-center text-sm">
+          {t('auth.noAccount')}{' '}
+          <Link to="/register" className="text-accent hover:underline">
+            {t('action.register')}
+          </Link>
+        </div>
       </Card>
     </div>
   );

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
@@ -10,6 +10,7 @@ export const users = sqliteTable('users', {
   phone: text('phone'),
   avatarKey: text('avatar_key'),
   mustChangePassword: integer('must_change_password', { mode: 'boolean' }).notNull().default(false),
+  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
 });
@@ -24,7 +25,7 @@ export const dogs = sqliteTable(
     name: text('name').notNull(),
     breed: text('breed'),
     birthDate: text('birth_date'),
-    weightKg: integer('weight_kg'),
+    weightKg: real('weight_kg'),
     avatarKey: text('avatar_key'),
     behaviorIssues: text('behavior_issues'),
     tagsJson: text('tags_json').notNull().default('[]'),
@@ -83,7 +84,7 @@ export const appointments = sqliteTable(
     type: text('type', { enum: ['INDIVIDUAL', 'GROUP', 'WALK'] }).notNull().default('INDIVIDUAL'),
     startAt: integer('start_at', { mode: 'timestamp' }).notNull(),
     endAt: integer('end_at', { mode: 'timestamp' }).notNull(),
-    status: text('status', { enum: ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] })
+    status: text('status', { enum: ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'WITHDRAWN'] })
       .notNull()
       .default('REQUESTED'),
     paymentStatus: text('payment_status', { enum: ['PAID', 'UNPAID', 'CANCELLED'] })

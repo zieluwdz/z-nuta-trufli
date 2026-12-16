@@ -7,6 +7,7 @@ import type { Dog, DogMedia, Note, SurveyResponse } from '../../lib/types';
 import { useI18n } from '../../lib/i18n-hook';
 import { Button, Card, Empty, ErrorText, Field, Input, PageHeader, Spinner, Textarea } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
+import { cleanWeightInput, formatWeightKg, normalizeWeightInput, parseWeightKg } from '../../lib/weight';
 
 const surveyKeys = ['q1', 'q2', 'q3', 'q4', 'q5'] as const;
 
@@ -20,10 +21,11 @@ export function DogDetailPage() {
   const media = useQuery({ queryKey: ['media', id], queryFn: () => apiGet<{ media: DogMedia[] }>(`/dogs/${id}/media`), enabled: !!id });
 
   const [edit, setEdit] = useState({ name: '', breed: '', birthDate: '', weightKg: '', behaviorIssues: '' });
+  const [weightError, setWeightError] = useState<string | null>(null);
   useEffect(() => {
     const d = dog.data?.dog;
     if (!d) return;
-    setEdit({ name: d.name, breed: d.breed ?? '', birthDate: d.birthDate ?? '', weightKg: d.weightKg?.toString() ?? '', behaviorIssues: d.behaviorIssues ?? '' });
+    setEdit({ name: d.name, breed: d.breed ?? '', birthDate: d.birthDate ?? '', weightKg: formatWeightKg(d.weightKg), behaviorIssues: d.behaviorIssues ?? '' });
   }, [dog.data]);
 
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -32,14 +34,22 @@ export function DogDetailPage() {
   }, [survey.data]);
 
   const saveDog = useMutation({
-    mutationFn: () => apiPatch<{ dog: Dog }>(`/dogs/${id}`, {
-      name: edit.name,
-      breed: edit.breed || null,
-      birthDate: edit.birthDate || null,
-      weightKg: edit.weightKg ? Number(edit.weightKg) : null,
-      behaviorIssues: edit.behaviorIssues || null,
-    }),
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['dog', id] }); await qc.invalidateQueries({ queryKey: ['dogs'] }); },
+    mutationFn: () => {
+      const weightKg = edit.weightKg.trim() === '' ? null : parseWeightKg(edit.weightKg);
+      if (edit.weightKg.trim() !== '' && weightKg === null) throw new Error('INVALID_WEIGHT');
+      return apiPatch<{ dog: Dog }>(`/dogs/${id}`, {
+        name: edit.name,
+        breed: edit.breed || null,
+        birthDate: edit.birthDate || null,
+        weightKg,
+        behaviorIssues: edit.behaviorIssues || null,
+      });
+    },
+    onSuccess: async () => {
+      setWeightError(null);
+      await qc.invalidateQueries({ queryKey: ['dog', id] });
+      await qc.invalidateQueries({ queryKey: ['dogs'] });
+    },
   });
 
   const saveSurvey = useMutation({
@@ -85,7 +95,24 @@ export function DogDetailPage() {
           <Field label={t('dogs.name')}><Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required /></Field>
           <Field label={t('dogs.breed')}><Input value={edit.breed} onChange={(e) => setEdit({ ...edit, breed: e.target.value })} /></Field>
           <Field label={t('dogs.birthDate')}><Input type="date" value={edit.birthDate} onChange={(e) => setEdit({ ...edit, birthDate: e.target.value })} /></Field>
-          <Field label={t('dogs.weight')}><Input type="number" step="0.1" value={edit.weightKg} onChange={(e) => setEdit({ ...edit, weightKg: e.target.value })} /></Field>
+          <Field label={t('dogs.weight')} hint={t('dogs.weightHint')}>
+            <Input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={edit.weightKg}
+              onChange={(e) => {
+                setWeightError(null);
+                setEdit({ ...edit, weightKg: cleanWeightInput(e.target.value) });
+              }}
+              onBlur={(e) => {
+                const normalized = normalizeWeightInput(e.target.value);
+                setWeightError(e.target.value.trim() !== '' && normalized === null ? t('dogs.weightInvalid') : null);
+                if (normalized !== null) setEdit({ ...edit, weightKg: normalized });
+              }}
+            />
+            {weightError ? <ErrorText>{weightError}</ErrorText> : null}
+          </Field>
           <div className="sm:col-span-2"><Field label={t('dogs.issues')}><Textarea value={edit.behaviorIssues} onChange={(e) => setEdit({ ...edit, behaviorIssues: e.target.value })} /></Field></div>
           <div className="sm:col-span-2"><Button type="submit" disabled={saveDog.isPending}>{saveDog.isPending ? t('common.loading') : t('action.save')}</Button></div>
         </form>

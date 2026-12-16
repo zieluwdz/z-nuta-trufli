@@ -8,6 +8,7 @@ export interface User {
   phone: string | null;
   avatarKey: string | null;
   mustChangePassword: boolean;
+  isActive: boolean;
 }
 
 export interface AuthResponse { user: User }
@@ -32,6 +33,10 @@ export interface SurveyResponse { survey: Survey | null }
 
 export type SlotType = 'INDIVIDUAL' | 'GROUP' | 'WALK';
 export type SlotStatus = 'OPEN' | 'CLOSED';
+export interface SlotParticipant {
+  clientId: string;
+  status: AppointmentStatus;
+}
 export interface Slot {
   id: string;
   adminId: string;
@@ -40,9 +45,13 @@ export interface Slot {
   endAt: string;
   capacity: number;
   status: SlotStatus;
+  bookedCount?: number;
+  available?: number;
+  mineStatus?: AppointmentStatus | null;
+  participants?: SlotParticipant[];
 }
 
-export type AppointmentStatus = 'BOOKED' | 'CANCELLED' | 'COMPLETED';
+export type AppointmentStatus = 'REQUESTED' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'WITHDRAWN';
 export type PaymentStatus = 'PAID' | 'UNPAID' | 'CANCELLED';
 export interface Appointment {
   id: string;
@@ -113,4 +122,4 @@ export interface MetaIntegration {
   tokenTail: string | null;
 }
 
-export interface ClientSummary { id: string; name: string; email: string; phone: string | null }
+export interface ClientSummary { id: string; name: string; email: string; phone: string | null; isActive: boolean }

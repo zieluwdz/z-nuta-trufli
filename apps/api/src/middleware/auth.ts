@@ -26,7 +26,7 @@ export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  if (!user) return c.json({ error: 'UNAUTHORIZED' }, 401);
+  if (!user || !user.isActive) return c.json({ error: 'UNAUTHORIZED' }, 401);
 
   c.set('user', user);
   await next();

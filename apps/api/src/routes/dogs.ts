@@ -8,6 +8,14 @@ import { requireAuth } from '../middleware/auth';
 import { getDogForUser } from '../services/access';
 import { newId } from '../utils/crypto';
 
+const weightKgSchema = z
+  .number()
+  .positive()
+  .max(200)
+  .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, {
+    error: 'Weight must have at most 2 decimal places',
+  });
+
 const dogCreateSchema = z.object({
   ownerId: z.string().uuid().optional(),
   name: z.string().min(1).max(100),
@@ -17,7 +25,7 @@ const dogCreateSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable()
     .optional(),
-  weightKg: z.number().int().positive().max(200).nullable().optional(),
+  weightKg: weightKgSchema.nullable().optional(),
   avatarKey: z.string().max(512).nullable().optional(),
   behaviorIssues: z.string().max(2000).nullable().optional(),
   tags: z.array(z.string().max(50)).max(20).optional(),
