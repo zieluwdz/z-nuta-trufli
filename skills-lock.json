@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "typescript-build-references": {
+      "commit": "7b3a142e06eb6c03ff4bd0d4e5ea373b32c1c0c9",
+      "computedHash": "c5ef457d43a492d5b5009a716990f9f9412819c40e84247be5102b944a56dfeb",
+      "skillPath": "plugins/typescript/skills/typescript-build-references/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-project-setup": {
+      "commit": "7b3a142e06eb6c03ff4bd0d4e5ea373b32c1c0c9",
+      "computedHash": "28bfd845e93f9453bf7a6e165e86169c0bed2a8a93bcbad0cf6b816e5743f3fa",
+      "skillPath": "plugins/typescript/skills/typescript-project-setup/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-publish-types": {
+      "commit": "7b3a142e06eb6c03ff4bd0d4e5ea373b32c1c0c9",
+      "computedHash": "a3c59944dcfa08062fabe72cf661ca77ffdee626489c59ac860ea976814e561b",
+      "skillPath": "plugins/typescript/skills/typescript-publish-types/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-report-issue": {
+      "commit": "7b3a142e06eb6c03ff4bd0d4e5ea373b32c1c0c9",
+      "computedHash": "a880b05455b62dcecb3bb34f6492980bb94f1d37b3a9653908ccb4392acbdc92",
+      "skillPath": "plugins/typescript/skills/typescript-report-issue/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-strict": {
+      "commit": "7b3a142e06eb6c03ff4bd0d4e5ea373b32c1c0c9",
+      "computedHash": "5e568717133062bb5fb2329547acc86e8acd3162568f1cfa09aa08f2a19ad3df",
+      "skillPath": "plugins/typescript/skills/typescript-strict/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-update": {
+      "commit": "7b3a142e06eb6c03ff4bd0d4e5ea373b32c1c0c9",
+      "computedHash": "34c9f08dcb204c225f1b06d9c81e69be36c68721a404b9130cd1ab0729f38714",
+      "skillPath": "plugins/typescript/skills/typescript-update/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

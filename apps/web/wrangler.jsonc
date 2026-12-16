@@ -3,6 +3,7 @@
   "name": "z-nuta-trufli",
   "compatibility_date": "2026-12-14",
   "main": "./worker/index.ts",
+  "workers_dev": true,
   "upload_source_maps": true,
   "assets": {
     "not_found_handling": "single-page-application",
@@ -12,14 +13,14 @@
     {
       "binding": "DB",
       "database_name": "z-nuta-trufli-db",
-      "database_id": "c92f1175-ccd9-45d8-ab22-b0a1961d8293",
+      "database_id": "bdd8eee2-f020-4a36-909a-1b273c0fadf3",
       "migrations_dir": "../api/drizzle"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "FILES",
-      "id": "8927fec227fb4b1f865c8f7a65bf1688"
+      "id": "b3cba03730b54b5692089675d561940f"
     }
   ],
   "vars": {
