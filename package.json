@@ -1,0 +1,37 @@
+{
+  "name": "z-nuta-trufli",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace=web",
+    "dev:web": "npm run dev --workspace=web",
+    "dev:api": "npm run dev --workspace=api",
+    "build": "npm run build --workspace=web",
+    "build:web": "npm run build --workspace=web",
+    "typecheck": "npm run typecheck --workspace=web && npm run typecheck --workspace=api",
+    "db:generate": "npm run db:generate --workspace=api",
+    "db:migrate:local": "npm run db:migrate:local --workspace=web",
+    "db:migrate:remote": "npm run db:migrate:remote --workspace=web",
+    "push:keys": "npm run push:keys --workspace=api",
+    "deploy": "npm run deploy --workspace=web",
+    "deploy:dry-run": "npm run deploy:dry-run --workspace=web",
+    "cf:whoami": "npm run cf:whoami --workspace=web"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "workerd@1.20261201.1": true,
+    "workerd@1.20261208.1": true
+  }
+}

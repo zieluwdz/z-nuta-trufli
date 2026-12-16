@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "z-nuta-trufli",
+  "compatibility_date": "2026-12-14",
+  "main": "./worker/index.ts",
+  "upload_source_maps": true,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "z-nuta-trufli-db",
+      "database_id": "c92f1175-ccd9-45d8-ab22-b0a1961d8293",
+      "migrations_dir": "../api/drizzle"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "FILES",
+      "id": "8927fec227fb4b1f865c8f7a65bf1688"
+    }
+  ],
+  "vars": {
+    "APP_NAME_PL": "Z Nutą Trufli",
+    "APP_NAME_EN": "With a Truffle Note"
+  },
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

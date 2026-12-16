@@ -1,0 +1,13 @@
+name = "z-nuta-trufli-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-14"
+
+[[ d1_databases ]]
+binding = "DB"
+database_name = "z-nuta-trufli-db"
+database_id = "c92f1175-ccd9-45d8-ab22-b0a1961d8293"
+migrations_dir = "drizzle"
+
+[[ kv_namespaces ]]
+binding = "FILES"
+id = "8927fec227fb4b1f865c8f7a65bf1688"
