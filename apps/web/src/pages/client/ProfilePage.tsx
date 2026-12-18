@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, Upload } from 'lucide-react';
 import { apiGet, apiPost, apiRequest } from '../../lib/api';
 import type { AuthResponse, User } from '../../lib/types';
+import { profileQueryKey } from '../../lib/query-keys';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n-hook';
 import { Button, Card, ErrorText, Field, Input, PageHeader, Spinner } from '../../components/ui';
@@ -21,7 +22,7 @@ export function ProfilePage() {
   const { t } = useI18n();
   const { refresh } = useAuth();
   const qc = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: () => apiGet<AuthResponse>('/auth/me') });
+  const me = useQuery({ queryKey: profileQueryKey, queryFn: () => apiGet<AuthResponse>('/auth/me') });
   const vapid = useQuery({ queryKey: ['vapid'], queryFn: () => apiGet<{ publicKey: string | null }>('/push/vapid-public-key') });
   const user = me.data?.user;
   const [name, setName] = useState('');
@@ -42,7 +43,7 @@ export function ProfilePage() {
     mutationFn: () => apiRequest<AuthResponse>('PATCH', '/me', { name, phone: phone || null, avatarKey }),
     onSuccess: async () => {
       setMessage(t('profile.saved'));
-      await qc.invalidateQueries({ queryKey: ['me'] });
+      await qc.invalidateQueries({ queryKey: profileQueryKey });
       await refresh();
     },
   });

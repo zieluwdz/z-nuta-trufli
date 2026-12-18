@@ -33,7 +33,7 @@ describe('i18n coverage', () => {
   it('has all values for dynamically translated enums', () => {
     const values: Record<string, string[]> = {
       'slot.': ['INDIVIDUAL', 'GROUP', 'WALK', 'OTHER', 'OPEN', 'CLOSED'],
-      'appt.': ['REQUESTED', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'WITHDRAWN'],
+      'appt.': ['REQUESTED', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED', 'WITHDRAWN'],
       'payment.': ['PAID', 'UNPAID', 'CANCELLED'],
       'survey.': ['q1', 'q2', 'q3', 'q4', 'q5'],
     };

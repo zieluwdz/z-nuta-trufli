@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo } from 'reac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from './api';
 import type { AuthResponse, OkResponse, User } from './types';
+import { authUserQueryKey } from './query-keys';
+import { setAuthenticatedUser } from './auth-cache';
 
 interface AuthContextValue {
   user: User | null;
@@ -18,7 +20,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const qc = useQueryClient();
   const me = useQuery({
-    queryKey: ['me'],
+    queryKey: authUserQueryKey,
     queryFn: async () => {
       try {
         const res = await apiGet<AuthResponse>('/auth/me');
@@ -32,7 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   const setUser = useCallback((user: User | null) => {
-    qc.setQueryData<User | null>(['me'], user);
+    setAuthenticatedUser(qc, user);
   }, [qc]);
 
   const loginMutation = useMutation({
@@ -52,7 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   const refresh = useCallback(async () => {
-    await qc.invalidateQueries({ queryKey: ['me'] });
+    await qc.invalidateQueries({ queryKey: authUserQueryKey });
   }, [qc]);
 
   const login = useCallback(async (input: { email: string; password: string }) => {

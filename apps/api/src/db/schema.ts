@@ -84,7 +84,7 @@ export const appointments = sqliteTable(
     type: text('type', { enum: ['INDIVIDUAL', 'GROUP', 'WALK'] }).notNull().default('INDIVIDUAL'),
     startAt: integer('start_at', { mode: 'timestamp' }).notNull(),
     endAt: integer('end_at', { mode: 'timestamp' }).notNull(),
-    status: text('status', { enum: ['REQUESTED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'WITHDRAWN'] })
+    status: text('status', { enum: ['REQUESTED', 'CONFIRMED', 'REJECTED', 'COMPLETED', 'CANCELLED', 'WITHDRAWN'] })
       .notNull()
       .default('REQUESTED'),
     paymentStatus: text('payment_status', { enum: ['PAID', 'UNPAID', 'CANCELLED'] })

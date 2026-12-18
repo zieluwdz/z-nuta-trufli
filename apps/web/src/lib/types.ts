@@ -51,7 +51,7 @@ export interface Slot {
   participants?: SlotParticipant[];
 }
 
-export type AppointmentStatus = 'REQUESTED' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'WITHDRAWN';
+export type AppointmentStatus = 'REQUESTED' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED' | 'WITHDRAWN';
 export type PaymentStatus = 'PAID' | 'UNPAID' | 'CANCELLED';
 export interface Appointment {
   id: string;

@@ -7,7 +7,7 @@ import { issueSessionToken, sessionCookieName } from '../../utils/jwt';
 type Role = 'ADMIN' | 'CLIENT';
 type SlotType = 'INDIVIDUAL' | 'GROUP' | 'WALK';
 type SlotStatus = 'OPEN' | 'CLOSED';
-type ApptStatus = 'REQUESTED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'WITHDRAWN';
+type ApptStatus = 'REQUESTED' | 'CONFIRMED' | 'REJECTED' | 'COMPLETED' | 'CANCELLED' | 'WITHDRAWN';
 type PaymentStatus = 'PAID' | 'UNPAID' | 'CANCELLED';
 
 type UserRow = { id: string; email: string; password_hash: string; role: Role; name: string; phone: string | null; avatar_key: string | null; must_change_password: number; is_active?: number; created_at: number; updated_at: number };
@@ -93,6 +93,30 @@ function rowsToObjects(query: string, rows: Record<string, unknown>[]): Record<s
 function runSelect(query: string, args: unknown[], state: DbState): Record<string, unknown>[] {
   const q = normalize(query);
 
+  if (q.startsWith('insert into appointments') && q.includes('returning id')) {
+    const [id, clientId, dogId, slotId, duplicateClientId] = args.map((value) => value ?? null);
+    const slot = state.slots.find((item) => item.id === String(slotId));
+    if (!slot || slot.status !== 'OPEN') return [];
+    const active = state.appointments.filter((item) => item.slot_id === slot.id && item.status !== 'CANCELLED' && item.status !== 'WITHDRAWN' && item.status !== 'REJECTED');
+    if (active.length >= slot.capacity || active.some((item) => item.client_id === String(duplicateClientId))) return [];
+    state.appointments.push({
+      id: String(id),
+      slot_id: slot.id,
+      client_id: String(clientId),
+      dog_id: dogId === null ? null : String(dogId),
+      admin_id: slot.admin_id,
+      type: slot.type,
+      start_at: slot.start_at,
+      end_at: slot.end_at,
+      status: 'REQUESTED',
+      payment_status: 'UNPAID',
+      reminder_24h_sent_at: null,
+      created_at: nowSec(),
+      updated_at: nowSec(),
+    });
+    return [{ id: String(id) }];
+  }
+
   if (q.includes('from "users"') && q.includes('where "users"."id" = ?')) return state.users.filter((u) => u.id === String(args[0])).map(asRow);
   if (q.includes('from "users"') && q.includes('"email" = ?')) return state.users.filter((u) => u.email === String(args[0])).map(asRow);
   if (q.includes('from "users"') && q.includes('"role" = ?')) return state.users.filter((u) => u.role === String(args[0])).map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, is_active: u.is_active ?? 1 }));
@@ -107,23 +131,24 @@ function runSelect(query: string, args: unknown[], state: DbState): Record<strin
   }
   if (q.includes('from "availability_slots"')) return state.slots.map(asRow);
 
+  if (q.includes('from "dogs"') && q.includes('"dogs"."id" = ?')) return state.dogs.filter((d) => d.id === String(args[0])).map(asRow);
   if (q.includes('from "dogs"') && q.includes('"owner_id" = ?')) return state.dogs.filter((d) => d.owner_id === String(args[0])).map(asRow);
   if (q.includes('from "consultation_notes"') && q.includes('"appointment_id" = ?')) return state.notes.filter((n) => n.appointment_id === String(args[0])).map(asRow);
   if (q.includes('from "consultation_notes"') && q.includes('"dog_id" = ?')) return state.notes.filter((n) => n.dog_id === String(args[0])).map(asRow);
 
   if (q.includes('count(') && q.includes('from "appointments"') && q.includes('"slot_id" = ?') && q.includes('"client_id" = ?')) {
     const slotId = String(args[0]); const clientId = String(args[1]);
-    const value = state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').length;
+    const value = state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN' && a.status !== 'REJECTED').length;
     return [{ value, 'count(*)': value }];
   }
   if (q.includes('count(') && q.includes('from "appointments"') && q.includes('"slot_id" = ?')) {
     const slotId = String(args[0]);
-    const value = state.appointments.filter((a) => a.slot_id === slotId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').length;
+    const value = state.appointments.filter((a) => a.slot_id === slotId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN' && a.status !== 'REJECTED').length;
     return [{ value, 'count(*)': value }];
   }
   if (q.includes('from "appointments"') && q.includes('"slot_id" = ?') && q.includes('"client_id" = ?') && !q.includes('count(')) {
     const slotId = String(args[0]); const clientId = String(args[1]);
-    return state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').map(asRow);
+    return state.appointments.filter((a) => a.slot_id === slotId && a.client_id === clientId && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN' && a.status !== 'REJECTED').map(asRow);
   }
   if (q.includes('from "appointments"') && q.includes('"slot_id" in (')) {
     const ids = args.map(String);
@@ -159,6 +184,29 @@ function parseSetCols(q: string): string[] {
 
 function runMutation(query: string, args: unknown[], state: DbState) {
   const q = normalize(query);
+
+  if (q.startsWith('insert into "users"')) {
+    const existing = state.users.find((user) => user.email === String(args[1]));
+    if (existing) {
+      if (q.includes('on conflict')) return;
+      throw new Error('UNIQUE constraint failed: users.email');
+    }
+    const [id, email, password_hash, role, name, must_change_password, is_active] = args;
+    state.users.push({
+      id: String(id),
+      email: String(email),
+      password_hash: String(password_hash),
+      role: role as Role,
+      name: String(name),
+      phone: null,
+      avatar_key: null,
+      must_change_password: Number(must_change_password),
+      is_active: Number(is_active),
+      created_at: nowSec(),
+      updated_at: nowSec(),
+    });
+    return;
+  }
 
   if (q.startsWith('insert into "availability_slots"')) {
     const [id, admin_id, type, start_at, end_at, capacity, status, created_at, updated_at] = args as any[];
@@ -359,6 +407,21 @@ async function authHeaders(env: Env, state: DbState, role: Role) {
 }
 
 describe('Admin pages API (slots/appointments/clients/blog/integrations)', () => {
+  it('creates the bootstrap admin once when first API requests arrive concurrently', async () => {
+    const state = seedState();
+    state.users = state.users.filter((user) => user.role !== 'ADMIN');
+    const env = makeEnv(state);
+    const app = createApp();
+
+    const responses = await Promise.all([
+      app.fetch(new Request('http://localhost/api/health'), env),
+      app.fetch(new Request('http://localhost/api/health'), env),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(state.users.filter((user) => user.email === 'admin@z-nuta-trufli.pl')).toHaveLength(1);
+  });
+
   it('admin can create, list, patch and delete a slot', async () => {
     const state = seedState();
     const env = makeEnv(state);
@@ -434,6 +497,43 @@ describe('Admin pages API (slots/appointments/clients/blog/integrations)', () =>
     const listRes = await app.fetch(new Request('http://localhost/api/admin/appointments', { headers: adminHeaders }), env);
     const list = await listRes.json<any>();
     expect(list.appointments).toHaveLength(1);
+  });
+
+  it('admin appointments cannot be assigned a dog owned by another client', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const adminHeaders = await authHeaders(env, state, 'ADMIN');
+    const firstClientId = 'c0c44cc7-324a-4b2b-a8c0-20bbf4441111';
+    const secondClientId = 'd1d55dd8-435b-4c3c-b9d1-31cc05552222';
+    const dogId = 'e2e66ee9-546c-4d4d-80e2-42dd16663333';
+    state.users.push(
+      { ...state.users[1]!, id: firstClientId, email: 'first@example.com' },
+      { ...state.users[1]!, id: secondClientId, email: 'second@example.com' },
+    );
+    state.dogs.push({ id: dogId, owner_id: secondClientId, name: 'Rex' });
+
+    const startAt = new Date(Date.now() + 3600_000).toISOString();
+    const endAt = new Date(Date.now() + 7200_000).toISOString();
+    const createResponse = await app.fetch(new Request('http://localhost/api/admin/appointments', {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ clientId: firstClientId, dogId, startAt, endAt }),
+    }), env);
+    expect(createResponse.status).toBe(404);
+    expect(state.appointments).toHaveLength(0);
+
+    state.appointments.push({
+      id: 'appointment-1', slot_id: null, client_id: firstClientId, dog_id: null, admin_id: 'admin-1',
+      type: 'INDIVIDUAL', start_at: nowSec() + 3600, end_at: nowSec() + 7200,
+      status: 'CONFIRMED', payment_status: 'UNPAID', reminder_24h_sent_at: null,
+      created_at: nowSec(), updated_at: nowSec(),
+    });
+    const updateResponse = await app.fetch(new Request('http://localhost/api/admin/appointments/appointment-1', {
+      method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ dogId }),
+    }), env);
+    expect(updateResponse.status).toBe(404);
+    expect(state.appointments[0]!.dog_id).toBeNull();
   });
 
   it('admin clients endpoint returns only clients', async () => {
@@ -537,6 +637,73 @@ describe('Admin pages API (slots/appointments/clients/blog/integrations)', () =>
     expect(res2.status).toBe(403);
     const res3 = await app.fetch(new Request('http://localhost/api/admin/integrations', { headers }), env);
     expect(res3.status).toBe(403);
+  });
+
+  it('rejection frees a place and lets another client book the slot', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const adminHeaders = await authHeaders(env, state, 'ADMIN');
+    const firstClientHeaders = await authHeaders(env, state, 'CLIENT');
+    const secondClient = { ...state.users[1]!, id: 'client-2', email: 'second@example.com', name: 'Druga' };
+    state.users.push(secondClient);
+    const secondToken = await issueSessionToken(env, secondClient.id, true);
+    const secondClientHeaders = { Cookie: `${sessionCookieName}=${secondToken}`, 'Content-Type': 'application/json' };
+
+    const start = new Date(Date.now() + 3600_000).toISOString();
+    const end = new Date(Date.now() + 7200_000).toISOString();
+    const slotResponse = await app.fetch(new Request('http://localhost/api/slots', {
+      method: 'POST', headers: adminHeaders, body: JSON.stringify({ startAt: start, endAt: end, capacity: 1 }),
+    }), env);
+    const slot = (await slotResponse.json<any>()).slot;
+    const firstBooking = await app.fetch(new Request('http://localhost/api/appointments', {
+      method: 'POST', headers: firstClientHeaders, body: JSON.stringify({ slotId: slot.id }),
+    }), env);
+    const appointmentId = (await firstBooking.json<any>()).appointment.id as string;
+
+    const rejectResponse = await app.fetch(new Request(`http://localhost/api/admin/appointments/${appointmentId}`, {
+      method: 'PATCH', headers: adminHeaders, body: JSON.stringify({ status: 'REJECTED' }),
+    }), env);
+    expect(rejectResponse.status).toBe(200);
+    expect((await rejectResponse.json<any>()).appointment.status).toBe('REJECTED');
+
+    const secondBooking = await app.fetch(new Request('http://localhost/api/appointments', {
+      method: 'POST', headers: secondClientHeaders, body: JSON.stringify({ slotId: slot.id }),
+    }), env);
+    expect(secondBooking.status).toBe(201);
+
+    const slotResponseAfter = await app.fetch(new Request('http://localhost/api/slots', { headers: adminHeaders }), env);
+    const updatedSlot = (await slotResponseAfter.json<any>()).slots[0];
+    expect(updatedSlot.bookedCount).toBe(1);
+    expect(updatedSlot.available).toBe(0);
+    expect(updatedSlot.participants.map((participant: { status: string }) => participant.status)).toEqual(['REJECTED', 'REQUESTED']);
+  });
+
+  it('does not exceed slot capacity for concurrent booking attempts', async () => {
+    const state = seedState();
+    const env = makeEnv(state);
+    const app = createApp();
+    const adminHeaders = await authHeaders(env, state, 'ADMIN');
+    const firstClientHeaders = await authHeaders(env, state, 'CLIENT');
+    const secondClient = { ...state.users[1]!, id: 'client-2', email: 'second@example.com', name: 'Druga' };
+    state.users.push(secondClient);
+    const secondToken = await issueSessionToken(env, secondClient.id, true);
+    const secondClientHeaders = { Cookie: `${sessionCookieName}=${secondToken}`, 'Content-Type': 'application/json' };
+
+    const start = new Date(Date.now() + 3600_000).toISOString();
+    const end = new Date(Date.now() + 7200_000).toISOString();
+    const slotResponse = await app.fetch(new Request('http://localhost/api/slots', {
+      method: 'POST', headers: adminHeaders, body: JSON.stringify({ startAt: start, endAt: end, capacity: 1 }),
+    }), env);
+    const slot = (await slotResponse.json<any>()).slot;
+
+    const book = (headers: Record<string, string>) => app.fetch(new Request('http://localhost/api/appointments', {
+      method: 'POST', headers, body: JSON.stringify({ slotId: slot.id }),
+    }), env);
+    const responses = await Promise.all([book(firstClientHeaders), book(secondClientHeaders)]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(state.appointments.filter((appointment) => appointment.slot_id === slot.id)).toHaveLength(1);
   });
 
   it('allows booking a slot that has already started', async () => {

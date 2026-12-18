@@ -5,6 +5,7 @@ import { CalendarDays, Dog, Newspaper } from 'lucide-react';
 import { apiGet, apiPatch } from '../../lib/api';
 import { apiErrorMessage } from '../../lib/api-error';
 import type { Appointment, Note } from '../../lib/types';
+import { isUpcomingAppointment } from '../../lib/appointment-status';
 import { useI18n } from '../../lib/i18n-hook';
 import { Badge, Button, Card, Empty, ErrorText, PageHeader, Spinner } from '../../components/ui';
 import { formatDateTime } from '../../lib/format';
@@ -12,7 +13,7 @@ import { formatDateTime } from '../../lib/format';
 const withdrawable = (status: Appointment['status']) => status === 'REQUESTED' || status === 'CONFIRMED';
 
 function statusTone(status: Appointment['status']) {
-  if (status === 'WITHDRAWN' || status === 'CANCELLED') return 'muted' as const;
+  if (status === 'WITHDRAWN' || status === 'CANCELLED' || status === 'REJECTED') return 'muted' as const;
   if (status === 'REQUESTED') return 'accent' as const;
   if (status === 'COMPLETED') return 'accent' as const;
   return 'success' as const;
@@ -52,7 +53,7 @@ export function DashboardPage() {
   });
 
   const upcoming = (appts.data?.appointments ?? [])
-    .filter((a) => a.status !== 'CANCELLED' && a.status !== 'COMPLETED')
+    .filter((a) => isUpcomingAppointment(a.status))
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
 
   return (

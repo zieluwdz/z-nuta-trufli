@@ -1,8 +1,9 @@
-import { and, eq, gte, inArray, isNull, lte, ne } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { createDb } from '../db';
 import { appointments, pushSubscriptions } from '../db/schema';
 import type { Env } from '../env';
 import { sendPushNotification } from './push';
+import { REMINDER_ELIGIBLE_STATUSES } from './reminder-status';
 
 const HOUR_MS = 60 * 60 * 1000;
 const REMINDER_WINDOW_START_MS = 23 * HOUR_MS;
@@ -42,8 +43,7 @@ export async function sendAppointmentReminders(env: Env, now = new Date()): Prom
         gte(appointments.startAt, new Date(now.getTime() + REMINDER_WINDOW_START_MS)),
         lte(appointments.startAt, new Date(now.getTime() + REMINDER_WINDOW_END_MS)),
         isNull(appointments.reminder24hSentAt),
-        ne(appointments.status, 'CANCELLED'),
-        ne(appointments.status, 'COMPLETED'),
+        inArray(appointments.status, REMINDER_ELIGIBLE_STATUSES),
       ),
     )
     .all();

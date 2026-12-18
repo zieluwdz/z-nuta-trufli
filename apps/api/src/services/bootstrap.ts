@@ -37,12 +37,15 @@ export async function ensureBootstrapAdmin(db: D1Database): Promise<void> {
     return;
   }
 
-  await database.insert(users).values({
-    id: newId(),
-    email: BOOTSTRAP_ADMIN_EMAIL,
-    passwordHash: await hashPassword(BOOTSTRAP_ADMIN_PASSWORD),
-    role: 'ADMIN',
-    name: 'Behawiorystka',
-    mustChangePassword: true,
-  });
+  await database
+    .insert(users)
+    .values({
+      id: newId(),
+      email: BOOTSTRAP_ADMIN_EMAIL,
+      passwordHash: await hashPassword(BOOTSTRAP_ADMIN_PASSWORD),
+      role: 'ADMIN',
+      name: 'Behawiorystka',
+      mustChangePassword: true,
+    })
+    .onConflictDoNothing({ target: users.email });
 }

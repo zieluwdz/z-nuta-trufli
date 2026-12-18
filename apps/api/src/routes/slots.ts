@@ -58,13 +58,13 @@ slotRoutes.get('/', requireAuth, async (c) => {
 
   const slots = rows.map((slot) => {
     const slotAppointments = related.filter((a) => a.slotId === slot.id);
-    const bookedCount = slotAppointments.filter((a) => a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN').length;
+    const bookedCount = slotAppointments.filter((a) => a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN' && a.status !== 'REJECTED').length;
     return {
       ...slot,
       bookedCount,
       available: Math.max(0, slot.capacity - bookedCount),
       mineStatus: user.role === 'CLIENT'
-        ? (slotAppointments.find((a) => a.clientId === user.id && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN')?.status
+        ? (slotAppointments.find((a) => a.clientId === user.id && a.status !== 'CANCELLED' && a.status !== 'WITHDRAWN' && a.status !== 'REJECTED')?.status
             ?? slotAppointments.find((a) => a.clientId === user.id)?.status
             ?? null)
         : null,
